@@ -13,6 +13,64 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Organize Android Project Structure
+        run: |
+          mkdir -p app/src/main/java/com/minimal/floatlauncher
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/drawable
+
+          mv AndroidManifest.xml app/src/main/
+          mv *.kt app/src/main/java/com/minimal/floatlauncher/
+          mv activity_main.xml item_app.xml layout_floating_launcher.xml app/src/main/res/layout/
+          mv bg_*.xml app/src/main/res/drawable/
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.2.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.minimal.floatlauncher"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.minimal.floatlauncher"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 3
+                  versionName = "1.2-EdgeSidebar"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.12.0")
+              implementation("androidx.appcompat:appcompat:1.6.1")
+              implementation("com.google.android.material:material:1.11.0")
+              implementation("androidx.recyclerview:recyclerview:1.3.2")
+          }
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -32,4 +90,3 @@ jobs:
         with:
           name: MiniFloatSidebar-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
