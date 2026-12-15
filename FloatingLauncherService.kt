@@ -40,43 +40,51 @@ class FloatingLauncherService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var launcherApps: LauncherApps
     private var allInstalledApps: List<AppModel> = emptyList()
-    private var isDockedRight = true // Default menempel di samping kanan
+    private var isDockedRight = true
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     @SuppressLint("InflateParams")
     override fun onCreate() {
         super.onCreate()
-        startForegroundNotification()
-
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        launcherApps = getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-        floatingView = LayoutInflater.from(this).inflate(R.layout.layout_floating_launcher, null)
-
-        val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
+        try {
+            startForegroundNotification()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
 
-        val screenWidth = resources.displayMetrics.widthPixels
+        try {
+            windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+            launcherApps = getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            floatingView = LayoutInflater.from(this).inflate(R.layout.layout_floating_launcher, null)
 
-        params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            layoutFlag,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = screenWidth - 750
-            y = 220
+            val layoutFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+
+            // Mulai tepat di tengah layar agar aman di semua resolusi (720p & 1080p)
+            params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                layoutFlag,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.CENTER
+                x = 0
+                y = 0
+            }
+
+            windowManager.addView(floatingView, params)
+            loadAllProfileApps()
+            setupUI()
+            Toast.makeText(this, "MiniFloat Sidebar Aktif!", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Error Overlay: ${e.message}", Toast.LENGTH_LONG).show()
         }
-
-        windowManager.addView(floatingView, params)
-        loadAllProfileApps()
-        setupUI()
     }
 
     private fun loadAllProfileApps() {
@@ -153,7 +161,6 @@ class FloatingLauncherService : Service() {
         btnClose.setOnClickListener { stopSelf() }
         btnMinimize.setOnClickListener { dockToEdge(expandedContainer, edgeHandle) }
 
-        // Interaksi pada Handle Bar di pinggir layar (Swipe ke dalam atau Tap untuk buka, Drag untuk pindah sisi)
         edgeHandle.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -166,6 +173,7 @@ class FloatingLauncherService : Service() {
 
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        ensureTopStartGravity()
                         initialX = params.x
                         initialY = params.y
                         initialTouchX = event.rawX
@@ -177,8 +185,7 @@ class FloatingLauncherService : Service() {
                         val dx = event.rawX - initialTouchX
                         val dy = event.rawY - initialTouchY
 
-                        // Deteksi Swipe ke arah tengah layar untuk langsung membuka panel!
-                        val swipeThreshold = 45f
+                        val swipeThreshold = 40f
                         if (!isDragging && abs(dy) < 40f) {
                             if ((!isDockedRight && dx > swipeThreshold) || (isDockedRight && dx < -swipeThreshold)) {
                                 expandPanel(edgeHandle, expandedContainer)
@@ -199,10 +206,8 @@ class FloatingLauncherService : Service() {
                         val dy = abs(event.rawY - initialTouchY)
 
                         if (dx < 15 && dy < 15) {
-                            // Jika hanya di-tap singkat, langsung buka panel juga
                             expandPanel(edgeHandle, expandedContainer)
                         } else if (isDragging) {
-                            // Auto-snap menempel ke pinggir layar terdekat (kiri atau kanan)
                             isDockedRight = event.rawX >= (screenWidth / 2f)
                             snapHandleToScreenEdge(edgeHandle)
                         }
@@ -213,7 +218,6 @@ class FloatingLauncherService : Service() {
             }
         })
 
-        // Drag pada Header Jendela Utama
         headerDragArea.setOnTouchListener(object : View.OnTouchListener {
             private var initialX = 0
             private var initialY = 0
@@ -224,6 +228,7 @@ class FloatingLauncherService : Service() {
                 val screenWidth = resources.displayMetrics.widthPixels
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        ensureTopStartGravity()
                         initialX = params.x
                         initialY = params.y
                         initialTouchX = event.rawX
@@ -237,7 +242,6 @@ class FloatingLauncherService : Service() {
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
-                        // Simpan sisi terdekat untuk posisi dock berikutnya
                         isDockedRight = event.rawX >= (screenWidth / 2f)
                         return true
                     }
@@ -247,7 +251,18 @@ class FloatingLauncherService : Service() {
         })
     }
 
+    private fun ensureTopStartGravity() {
+        if (params.gravity != (Gravity.TOP or Gravity.START)) {
+            val location = IntArray(2)
+            floatingView.getLocationOnScreen(location)
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = location[0]
+            params.y = location[1]
+        }
+    }
+
     private fun dockToEdge(expanded: View, edgeHandle: View) {
+        ensureTopStartGravity()
         expanded.visibility = View.GONE
         edgeHandle.visibility = View.VISIBLE
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -264,15 +279,15 @@ class FloatingLauncherService : Service() {
     }
 
     private fun expandPanel(edgeHandle: View, expanded: View) {
+        ensureTopStartGravity()
         val screenWidth = resources.displayMetrics.widthPixels
         edgeHandle.visibility = View.GONE
         expanded.visibility = View.VISIBLE
 
         expanded.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val panelWidth = if (expanded.measuredWidth > 0) expanded.measuredWidth else 720
+        val panelWidth = if (expanded.measuredWidth > 0) expanded.measuredWidth else 650
 
-        // Muncul rapi di sisi tempat handle menempel
-        params.x = if (isDockedRight) (screenWidth - panelWidth - 24).coerceAtLeast(16) else 24
+        params.x = if (isDockedRight) (screenWidth - panelWidth - 20).coerceAtLeast(16) else 20
         params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         windowManager.updateViewLayout(floatingView, params)
     }
@@ -281,7 +296,7 @@ class FloatingLauncherService : Service() {
         try {
             val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 ActivityOptions.makeBasic().apply {
-                    launchBounds = Rect(100, 200, 900, 1400)
+                    launchBounds = Rect(80, 180, 680, 1100)
                 }.toBundle()
             } else {
                 null
