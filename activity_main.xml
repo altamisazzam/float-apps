@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFF"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="MiniFloat"
+        android:textColor="#18181B"
+        android:textSize="30sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="36dp"
+        android:gravity="center"
+        android:text="Smart Sidebar minimalis.
+Standby di samping layar, swipe ke dalam untuk buka aplikasi (termasuk WA Ganda)."
+        android:textColor="#71717A"
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/btnLaunchFloat"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:backgroundTint="#18181B"
+        android:text="Aktifkan Sidebar Mengambang"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+
+</LinearLayout>
